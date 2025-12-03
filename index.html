@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Məryəm üçün Sevgi Oyunu</title>
+    
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #fce4ec, #e91e631a);
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            text-align: center;
+            max-width: 90%;
+        }
+
+        h1 {
+            color: #e91e63;
+            margin-bottom: 20px;
+        }
+
+        #status-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background-color: #f8f8f8;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-weight: bold;
+            color: #c2185b;
+            font-size: 1.1em;
+        }
+
+        #gameCanvas {
+            border: 5px solid #c2185b; /* Oyun çərçivəsi */
+            background-color: #ffffff;
+            border-radius: 10px;
+            display: block;
+            margin: 0 auto;
+        }
+
+        /* Mükafat Bölməsi Stili */
+        #rewardSection {
+            margin-top: 30px;
+            padding: 20px;
+            border: 2px solid #ff9800;
+            border-radius: 15px;
+            background-color: #fffde7;
+        }
+
+        #rewardSection h2 {
+            color: #ff9800;
+        }
+
+        #showPhotosButton {
+            background-color: #e91e63;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1.1em;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: background-color 0.3s;
+        }
+
+        #showPhotosButton:hover {
+            background-color: #c2185b;
+        }
+
+        #photoGallery {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column; 
+            gap: 15px;
+            align-items: center;
+        }
+
+        #photoGallery img {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .mobile-note {
+            font-style: italic;
+            color: #888;
+            margin-top: 10px;
+        }
+
+        .heart {
+             color: #e91e63;
+             font-size: 1.4em;
+             display: inline-block;
+             animation: beat 1s infinite alternate;
+        }
+        @keyframes beat {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.15); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Məryəm üçün Sevgi Oyunu <span class="heart">💖</span></h1>
+        
+        <div id="status-bar">
+            <span>Yeyilən Alma: <span id="score">0</span> / 10</span>
+            <span id="message">Başlamaq üçün istənilən ox düyməsinə basın!</span>
+        </div>
+
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+        <div id="rewardSection" class="hidden">
+            <h2>🎉 TƏBRİKLƏR! UĞURLA QAZANDIN! 🎉</h2>
+            <p>Sən oyunu ustalıqla bitirdin! İndi mükafatını al!</p>
+            <button id="showPhotosButton">Mükafat Şəkillərimizə Bax</button>
+            <div id="photoGallery" class="hidden">
+                <img src="meryem_photo1.jpeg" alt="Xüsusi Şəkil 1">
+                <img src="meryem_photo2.jpeg" alt="Xüsusi Şəkil 2">
+                <img src="meryem_photo3.jpeg" alt="Xüsusi Şəkil 3">
+                <p class="mobile-note">Telefonunuzdan rahat baxa bilərsiniz. Sadəcə skroll edin!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const scoreElement = document.getElementById('score');
+            const messageElement = document.getElementById('message');
+            const rewardSection = document.getElementById('rewardSection');
+            const showPhotosButton = document.getElementById('showPhotosButton');
+            const photoGallery = document.getElementById('photoGallery');
+
+            // Oyun parametrləri
+            const tileSize = 20;
+            const tileCount = canvas.width / tileSize;
+            const maxScore = 10; // Qələbə üçün hədəf alma sayı (DƏYİŞDİRİLDİ)
+
+            let snake = [];
+            let food = {};
+            let dx = 0; // x istiqamətində sürət
+            let dy = 0; // y istiqamətində sürət
+            let score = 0;
+            let gameLoop;
+            let isGameRunning = false;
+
+            // PNG Obrazı və Alma PNG-si üçün dəyişənlər. Yollar kiçik hərflərə dəyişdirildi.
+            const characterImage = new Image();
+            characterImage.src = 'meryem.png'; 
+            
+            const foodImage = new Image();
+            foodImage.src = 'alma.png'; 
+
+            // Oyunu başlatmaq funksiyası
+            function initGame() {
+                snake = [{ x: 10, y: 10 }];
+                dx = 0;
+                dy = 0;
+                score = 0;
+                scoreElement.textContent = score;
+                rewardSection.classList.add('hidden');
+                photoGallery.classList.add('hidden');
+                messageElement.textContent = "Başlamaq üçün istənilən ox düyməsinə basın!";
+                
+                drawBackground(); 
+                placeFood();
+                drawFood();
+                drawSnake();
+                isGameRunning = false;
+                clearInterval(gameLoop);
+            }
+
+            // Oyun sahəsini çəkir
+            function drawBackground() {
+                ctx.fillStyle = "#f0f0f0";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            // İlanı (PNG-nizi) çəkir
+            function drawSnake() {
+                snake.forEach((segment, index) => {
+                    // YALNIZ İlanın Başı (Sizin Obrazınız) üçün PNG-dən istifadə edirik
+                    if (index === 0 && characterImage.complete && characterImage.naturalWidth > 0) {
+                        ctx.drawImage(characterImage, segment.x * tileSize, segment.y * tileSize, tileSize, tileSize);
+                    } else {
+                        // İlanın qalan hissələri üçün sadə rəngli kvadrat (və ya PNG yüklənməyibsə)
+                        ctx.fillStyle = index === 0 ? '#e91e63' : '#f06292'; // Baş üçün qırmızı, qalanı üçün çəhrayı
+                        ctx.fillRect(segment.x * tileSize, segment.y * tileSize, tileSize, tileSize);
+                        ctx.strokeStyle = '#c2185b';
+                        ctx.strokeRect(segment.x * tileSize, segment.y * tileSize, tileSize, tileSize);
+                    }
+                });
+            }
+
+            // Yeməyi (Almanı) yerləşdirir
+            function placeFood() {
+                food = {
+                    x: Math.floor(Math.random() * tileCount),
+                    y: Math.floor(Math.random() * tileCount)
+                };
+                if (snake.some(segment => segment.x === food.x && segment.y === food.y)) {
+                    placeFood();
+                }
+            }
+
+            // Yeməyi çəkir (PNG)
+            function drawFood() {
+                 // PNG yüklənibsə və ölçüsü varsa
+                 if (foodImage.complete && foodImage.naturalWidth > 0) {
+                     ctx.drawImage(foodImage, food.x * tileSize, food.y * tileSize, tileSize, tileSize);
+                 } else {
+                     // PNG yüklənməyibsə sadə dairə çək (fallback)
+                     ctx.fillStyle = '#ff9800';
+                     ctx.beginPath();
+                     ctx.arc(food.x * tileSize + tileSize / 2, food.y * tileSize + tileSize / 2, tileSize / 2, 0, 2 * Math.PI);
+                     ctx.fill();
+                 }
+            }
+
+            // İlanın hərəkəti və məntiq
+            function moveSnake() {
+                if (dx === 0 && dy === 0) return;
+
+                const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+                // 1. Ölüm Yoxlaması
+                if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount || 
+                    snake.some((segment, index) => index > 0 && segment.x === head.x && segment.y === head.y)) {
+                    
+                    clearInterval(gameLoop);
+                    messageElement.textContent = "💔 Oyun Bitdi! Bir daha cəhd edin.";
+                    isGameRunning = false;
+                    return;
+                }
+
+                snake.unshift(head);
+
+                // 2. Yemək Yoxlaması
+                if (head.x === food.x && head.y === food.y) {
+                    score++;
+                    scoreElement.textContent = score;
+
+                    if (score >= maxScore) {
+                        // Qələbə!
+                        clearInterval(gameLoop);
+                        messageElement.textContent = "🏆 QƏLƏBƏ! Məryəmin Qəhrəmanısan!";
+                        rewardSection.classList.remove('hidden');
+                        isGameRunning = false;
+                        return;
+                    }
+
+                    placeFood();
+                } else {
+                    snake.pop();
+                }
+                
+                // 3. Yenidən çək
+                drawBackground();
+                drawFood();
+                drawSnake();
+            }
+
+            // Hərəkətə nəzarət
+            document.addEventListener('keydown', changeDirection);
+
+            function changeDirection(event) {
+                const keyPressed = event.key;
+                const LEFT_KEY = 'ArrowLeft';
+                const RIGHT_KEY = 'ArrowRight';
+                const UP_KEY = 'ArrowUp';
+                const DOWN_KEY = 'ArrowDown';
+
+                const goingUp = dy === -1;
+                const goingDown = dy === 1;
+                const goingRight = dx === 1;
+                const goingLeft = dx === -1;
+
+                if (!isGameRunning && (keyPressed === UP_KEY || keyPressed === DOWN_KEY || keyPressed === LEFT_KEY || keyPressed === RIGHT_KEY)) {
+                    isGameRunning = true;
+                    messageElement.textContent = "Oyun davam edir...";
+                    gameLoop = setInterval(moveSnake, 150); // Oyun sürəti
+                }
+
+                // İstiqamət dəyişikliyi
+                if (keyPressed === LEFT_KEY && !goingRight) { dx = -1; dy = 0; }
+                else if (keyPressed === UP_KEY && !goingDown) { dx = 0; dy = -1; }
+                else if (keyPressed === RIGHT_KEY && !goingLeft) { dx = 1; dy = 0; }
+                else if (keyPressed === DOWN_KEY && !goingUp) { dx = 0; dy = 1; }
+            } 
+
+            // Mükafat düyməsinin funksionallığı
+            showPhotosButton.addEventListener('click', () => {
+                photoGallery.classList.toggle('hidden');
+                showPhotosButton.textContent = photoGallery.classList.contains('hidden') ? "Mükafat Şəkillərimizə Bax" : "Şəkilləri Gizlət";
+            });
+
+
+            // Oyunu ilkin vəziyyətdə qur (PNG yüklənməsini gözləyir)
+            let imagesLoaded = 0;
+            const totalImages = 2; // characterImage və foodImage
+
+            function imageLoaded() {
+                imagesLoaded++;
+                if (imagesLoaded === totalImages) {
+                     initGame();
+                }
+            }
+
+            // PNG-lərin yüklənməsini yoxla
+            characterImage.onload = imageLoaded;
+            foodImage.onload = imageLoaded;
+            
+            // Xəta halında (fayl tapılmadıqda) yenə də oyunu başlamaq üçün ehtiyat (fallback)
+            characterImage.onerror = () => { imageLoaded(); console.warn("Character PNG yüklənmədi!"); };
+            foodImage.onerror = () => { imageLoaded(); console.warn("Food PNG yüklənmədi!"); };
+
+            // Maksimum 2 saniyə gözlədikdən sonra yüklənməsə belə oyunu başlat
+            setTimeout(() => {
+                if (!isGameRunning) initGame();
+            }, 2000);
+
+        }); 
+    </script>
+</body>
+</html>
